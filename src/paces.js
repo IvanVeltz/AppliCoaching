@@ -90,14 +90,14 @@ export function formatDuration(sec) {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`
 }
 
-// "400 m", "30 s", "2 min" ou "1 min 30" selon la façon dont l'effort est défini
+// "400m", "30s", "2min" ou "1min30" selon la façon dont l'effort est défini
 function amountText(b) {
-  if (b.meters != null) return `${b.meters} m`
+  if (b.meters != null) return `${b.meters}m`
   const s = b.seconds
-  if (s < 60) return `${s} s`
+  if (s < 60) return `${s}s`
   const m = Math.floor(s / 60)
   const r = s % 60
-  return r ? `${m} min ${String(r).padStart(2, '0')}` : `${m} min`
+  return r ? `${m}min${String(r).padStart(2, '0')}` : `${m}min`
 }
 // 380 → 6'20"/km  (retourne '' si l'allure n'est pas renseignée)
 export function formatPaceKm(sec) {
@@ -129,7 +129,7 @@ export function describeBlocks(blocks, paces) {
   : ''
     const efforts = effortsOf(b).map((e) => `${amountText(e)} ${zoneText(e.zone, paces)}`)
     // Plusieurs efforts : on les met entre crochets, séparés par une flèche
-    const body = efforts.length > 1 ? `[${efforts.join(' → ')}]` : efforts[0]
+    const body = efforts.length > 1 ? `[${efforts.join(' + ')}]` : efforts[0]
     return `${b.reps > 1 ? b.reps + ' × ' : ''}${body}${rest}`
   })
 }

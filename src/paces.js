@@ -10,6 +10,9 @@ export const ZONES = {
   a42: 'Marathon',
 }
 
+// Les efforts d'un bloc. Un ancien bloc (zone/meters/seconds à plat) devient un enchaînement d'un seul effort.
+export const effortsOf = (b) => b.efforts ?? [{ zone: b.zone, meters: b.meters, seconds: b.seconds }]
+
 // "4:30" → 270 (secondes par km). Renvoie null si le format est invalide.
 export function parsePace(text) {
   const m = /^(\d{1,2}):([0-5]\d)$/.exec(text.trim())
@@ -55,9 +58,16 @@ export function computeSession(blocks, paces) {
 
   blocks.forEach((b, i) => {
     const reps = b.reps || 1
-    const effort = leg(b.zone, b.meters, b.seconds)
-    km += reps * effort.k
-    seconds += reps * effort.s
+    // Distance et durée d'UNE répétition = somme de tous les efforts enchaînés
+    let bk = 0
+    let bs = 0
+    for (const e of effortsOf(b)) {
+      const part = leg(e.zone, e.meters, e.seconds)
+      bk += part.k
+      bs += part.s
+    }
+    km += reps * bk
+    seconds += reps * bs
 
     if (b.role === 'work' && b.rest_seconds) {
       const rests = i === lastWork ? reps - 1 : reps   // nombre de récups à compter
@@ -80,9 +90,14 @@ export function formatDuration(sec) {
   return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`
 }
 
-// "400 m" ou "15 min" selon la façon dont le bloc est défini
+// "400 m", "30 s", "2 min" ou "1 min 30" selon la façon dont l'effort est défini
 function amountText(b) {
-  return b.meters != null ? `${b.meters} m` : `${b.seconds / 60} min`
+  if (b.meters != null) return `${b.meters} m`
+  const s = b.seconds
+  if (s < 60) return `${s} s`
+  const m = Math.floor(s / 60)
+  const r = s % 60
+  return r ? `${m} min ${String(r).padStart(2, '0')}` : `${m} min`
 }
 // 380 → 6'20"/km  (retourne '' si l'allure n'est pas renseignée)
 export function formatPaceKm(sec) {
@@ -112,6 +127,9 @@ export function describeBlocks(blocks, paces) {
     const rest = b.rest_seconds
   ? ` · récup ${restText(b.rest_seconds)} EF`
   : ''
-    return `${b.reps > 1 ? b.reps + ' × ' : ''}${amountText(b)} ${zoneText(b.zone, paces)}${rest}`
+    const efforts = effortsOf(b).map((e) => `${amountText(e)} ${zoneText(e.zone, paces)}`)
+    // Plusieurs efforts : on les met entre crochets, séparés par une flèche
+    const body = efforts.length > 1 ? `[${efforts.join(' → ')}]` : efforts[0]
+    return `${b.reps > 1 ? b.reps + ' × ' : ''}${body}${rest}`
   })
 }

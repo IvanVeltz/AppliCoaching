@@ -189,3 +189,9 @@ button.ghost {
 /* Lignes de liste (athlètes) : elles passent à la ligne au lieu de déborder */
 .row { flex-wrap: wrap; }
 .row > div:first-child { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+
+/* Bloc d'effort : une ligne pour les efforts enchaînés, une pour la récup */
+.block--work { display: grid; gap: 8px; }
+.block__line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.block__efforts { display: grid; gap: 6px; }
+.block__effort { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

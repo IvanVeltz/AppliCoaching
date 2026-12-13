@@ -53,10 +53,7 @@ export function computeSession(blocks, paces) {
     return { k: secs / pace, s: secs }
   }
 
-  // Position du dernier bloc d'effort : pas de récup après sa dernière répétition
-  const lastWork = blocks.map((b) => b.role).lastIndexOf('work')
-
-  blocks.forEach((b, i) => {
+    blocks.forEach((b) => {
     const reps = b.reps || 1
     // Distance et durée d'UNE répétition = somme de tous les efforts enchaînés
     let bk = 0
@@ -70,10 +67,9 @@ export function computeSession(blocks, paces) {
     seconds += reps * bs
 
     if (b.role === 'work' && b.rest_seconds) {
-      const rests = i === lastWork ? reps - 1 : reps   // nombre de récups à compter
-      const rest = leg('ef', null, b.rest_seconds)     // la récup est toujours en EF
-      km += rests * rest.k
-      seconds += rests * rest.s
+      const rest = leg('ef', null, b.rest_seconds)   // la récup est toujours en EF
+      km += reps * rest.k                            // une récup après chaque répétition, y compris la dernière
+      seconds += reps * rest.s
     }
   })
 

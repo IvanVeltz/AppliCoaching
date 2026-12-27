@@ -5,7 +5,7 @@ import WeekView from './WeekView'
 import BlockEditor, { defaultBlocks, efBlock } from './BlockEditor'
 import { computeSession, formatDuration, ZONES } from './paces'
 
-export default function Sessions({ athletes }) {
+export default function Sessions({ athletes, tab, go }) {
   const [sessions, setSessions] = useState([])
   const [error, setError] = useState(null)
   const [form, setForm] = useState({
@@ -18,9 +18,13 @@ export default function Sessions({ athletes }) {
     blocks: [efBlock()],
   })
   // 'all' = tous les athlètes ; sinon l'id de l'athlète sélectionné
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState('all')
   const [editingId, setEditingId] = useState(null)   // id de la séance en cours de modification, sinon null
   const formRef = useRef(null)                        // pour faire défiler la page jusqu'au formulaire
+  const [notice, setNotice] = useState(null)   // message de confirmation après l'ajout d'une séance
+
+  // Le message disparaît quand on change d'onglet
+  useEffect(() => { setNotice(null) }, [tab])
 
   // Chargement des séances, une seule fois
   useEffect(() => {
@@ -69,12 +73,15 @@ function startEdit(s) {
     details: s.details ?? '',
     blocks: s.blocks?.length ? s.blocks : startBlocks(s.type),
   })
-  formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  go('form')
+  window.scrollTo({ top: 0 })
 }
 
+// cancelEdit : on revient au planning
 function cancelEdit() {
   setEditingId(null)
   setForm(blankForm(form.athlete_id))
+  go('planning')
 }
 
 // Crée une séance, ou enregistre les modifications si on est en train d'en modifier une
@@ -96,10 +103,12 @@ async function saveSession(e) {
     if (!data?.length) return setError('Modification refusée ou séance introuvable.')
     setEditingId(null)
     setForm(blankForm(form.athlete_id))
+    go('planning')
   } else {
     const { error } = await supabase.from('sessions').insert(row)
     if (error) return setError(error.message)
     setForm({ ...form, title: '', details: '', distance_km: '', blocks: startBlocks(form.type) })
+  setNotice('Séance ajoutée ✓')     // ← création réussie : on reste sur le formulaire
   }
   loadSessions()
 }
@@ -160,32 +169,24 @@ async function saveSession(e) {
     if (id !== 'all' && !editingId) setForm((f) => ({ ...f, athlete_id: id }))
   }
 
-  return (
-    <section>
-      <h2>Séances</h2>
-      <div className="chips">
-        {athletes.map((a) => (
-          <button type="button" key={a.id}
-                  className={`chip ${current === a.id ? 'chip--on' : ''}`}
-                  onClick={() => pick(a.id)}>
-            {a.name}
-          </button>
-        ))}
-        <button type="button"
-                className={`chip ${current === 'all' ? 'chip--on' : ''}`}
-                onClick={() => pick('all')}>
-          Tous
-        </button>
-      </div>
+    // Onglet « Athlètes » : c'est Athletes.jsx qui s'affiche. Ici on ne montre rien,
+  // mais le composant reste monté, donc le formulaire en cours n'est pas perdu.
+  if (tab === 'athletes') return null
 
-            <form ref={formRef} className="card form-grid" onSubmit={saveSession}>
+  // Onglet « Nouvelle séance »
+  if (tab === 'form') {
+    return (
+      <section>
+        <h2>{editingId ? 'Modifier la séance' : 'Nouvelle séance'}</h2>
+
+        <form ref={formRef} className="card form-grid" onSubmit={saveSession}>
         {editingId && (
           <p className="full">
             <strong>Modification d'une séance</strong>{' '}
             <span className="muted">— les km seront recalculés avec les allures actuelles.</span>
           </p>
         )}
-        <select value={form.athlete_id} onChange={update('athlete_id')} required>
+        <select value={form.athlete_id} onChange={update('athlete_id')} required disabled={!!editingId}>
           <option value="">— athlète —</option>
           {athletes.map((a) => (
             <option key={a.id} value={a.id}>{a.name}</option>
@@ -244,6 +245,31 @@ async function saveSession(e) {
           <button type="button" className="ghost full" onClick={cancelEdit}>Annuler</button>
         )}
       </form>
+
+        {notice && <p className="muted">{notice}</p>}
+        {error && <p className="error">{error}</p>}
+      </section>
+    )
+  }
+
+  // Onglet « Planning »
+  return (
+    <section>
+      <h2>Planning</h2>
+      <div className="chips">
+        {athletes.map((a) => (
+          <button type="button" key={a.id}
+                  className={`chip ${current === a.id ? 'chip--on' : ''}`}
+                  onClick={() => pick(a.id)}>
+            {a.name}
+          </button>
+        ))}
+        <button type="button"
+                className={`chip ${current === 'all' ? 'chip--on' : ''}`}
+                onClick={() => pick('all')}>
+          Tous
+        </button>
+      </div>
 
       {error && <p className="error">{error}</p>}
 

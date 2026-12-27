@@ -24,10 +24,12 @@ export default function App() {
   const [mustChange, setMustChange] = useState(false)
   // La liste des athlètes du coach, partagée entre Athletes et Sessions
   const [athletes, setAthletes] = useState([])
+  // Onglet affiché côté coach : 'planning', 'form' ou 'athletes'
+  const [tab, setTab] = useState('planning')
 
   // Ce bloc tourne une seule fois au chargement de l'application pour récupérer la session de connexion
   useEffect(() => {
-    
+
     // On regarde si l'utilisateur est déjà connecté (session en cache)
     supabase.auth.getSession().then(({ data }) => {
       setSession(data.session)
@@ -36,10 +38,11 @@ export default function App() {
     // On écoute les changements : connexion, déconnexion, renouvellement du jeton.
     // À chaque changement, on met à jour la session, donc l'écran suit tout seul.
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      (_event, session) => {setSession(session)
-      if (_event === 'PASSWORD_RECOVERY') setChoosingPassword(true) // si on arrive depuis un lien de réinitialisation, on affiche le formulaire de choix de mot de passe
-    }
-  )
+      (_event, session) => {
+        setSession(session)
+        if (_event === 'PASSWORD_RECOVERY') setChoosingPassword(true) // si on arrive depuis un lien de réinitialisation, on affiche le formulaire de choix de mot de passe
+      }
+    )
     // Nettoyage : quand le composant disparaît, on arrête d'écouter
     return () => subscription.unsubscribe()
   }, [])
@@ -54,6 +57,7 @@ export default function App() {
       setRole(null)
       setDisplayName(null)
       setAthletes([])
+      setTab('planning')
       return
     }
     async function detectRole() {
@@ -112,8 +116,22 @@ export default function App() {
       {/* Le coach voit la gestion des athlètes et des séances ; l'athlète voit les siennes */}
       {role === 'coach' ? (
         <>
-          <Athletes athletes={athletes} setAthletes={setAthletes} />
-          <Sessions athletes={athletes} />
+          {tab === 'athletes' && <Athletes athletes={athletes} setAthletes={setAthletes} />}
+          {/* Sessions reste toujours monté : il affiche le formulaire ou le planning selon l'onglet */}
+          <Sessions athletes={athletes} tab={tab} go={setTab} />
+
+          <nav className="tabbar">
+            {[
+              ['planning', '📅', 'Planning'],
+              ['form', '➕', 'Nouvelle séance'],
+              ['athletes', '👥', 'Athlètes'],
+            ].map(([id, icon, label]) => (
+              <button key={id} className={`tab ${tab === id ? 'tab--on' : ''}`}
+                onClick={() => setTab(id)}>
+                <span>{icon}</span>{label}
+              </button>
+            ))}
+          </nav>
         </>
       ) : (
         <AthleteView />

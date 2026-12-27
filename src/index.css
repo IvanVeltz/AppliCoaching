@@ -195,3 +195,33 @@ button.ghost {
 .block__line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .block__efforts { display: grid; gap: 6px; }
 .block__effort { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Place pour la barre d'onglets fixée en bas */
+.container { padding-bottom: 88px; }
+
+/* Barre d'onglets du coach */
+.tabbar {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom));  /* garde la place du bandeau des iPhone */
+  background: var(--card);
+  border-top: 1px solid var(--border);
+  z-index: 10;
+}
+.tab {
+  flex: 1;
+  max-width: 220px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  padding: 6px 4px;
+}
+.tab span { font-size: 1.25rem; line-height: 1; }
+.tab--on { color: var(--accent); }

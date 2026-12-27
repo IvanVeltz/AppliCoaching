@@ -225,3 +225,7 @@ button.ghost {
 }
 .tab span { font-size: 1.25rem; line-height: 1; }
 .tab--on { color: var(--accent); }
+
+/* On laisse la place du badge Netlify sous la barre d'onglets */
+.tabbar { bottom: 56px; }
+.container { padding-bottom: 150px; }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import WeekView from './WeekView'
+import NotificationButton from './NotificationButton'
 
 export default function AthleteView() {
   const [sessions, setSessions] = useState([])
@@ -39,7 +40,12 @@ export default function AthleteView() {
   }
 
   return (
+
     <>
+      {error && <p className="error">{error}</p>}
+      <NotificationButton />
+      <WeekView sessions={sessions} feedbacks={feedbacks} onFeedback={saveFeedback} />
+
       {error && <p className="error">{error}</p>}
       <WeekView sessions={sessions} feedbacks={feedbacks} onFeedback={saveFeedback} />
     </>

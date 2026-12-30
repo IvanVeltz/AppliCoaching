@@ -23,6 +23,8 @@ export default function Sessions({ athletes, tab, go }) {
   const formRef = useRef(null)                        // pour faire défiler la page jusqu'au formulaire
   const [notice, setNotice] = useState(null)   // message de confirmation après l'ajout d'une séance
   const [feedbacks, setFeedbacks] = useState({})   // les retours des athlètes, rangés par id de séance
+  const [notifying, setNotifying] = useState(false)   // envoi en cours
+const [notifyMsg, setNotifyMsg] = useState(null)    // résultat affiché sous le bouton
 
   // Le message disparaît quand on change d'onglet
   useEffect(() => { setNotice(null) }, [tab])
@@ -183,6 +185,40 @@ export default function Sessions({ athletes, tab, go }) {
     if (id !== 'all' && !editingId) setForm((f) => ({ ...f, athlete_id: id }))
   }
 
+  // Envoie une notification à l'athlète choisi (ou à tous)
+// Envoie une notification à l'athlète choisi (ou à tous)
+async function notify() {
+  const targets = current === 'all' ? athletes : athletes.filter((a) => a.id === current)
+  const label = current === 'all' ? 'tous les athlètes' : targets[0]?.name
+  if (!window.confirm(`Prévenir ${label} que sa semaine est publiée ?`)) return
+
+  setNotifying(true)
+  setNotifyMsg(null)
+  const reached = []   // athlètes qui ont reçu la notification
+  const missed = []    // athlètes qui ne peuvent pas la recevoir
+
+  for (const a of targets) {
+    const { data, error } = await supabase.functions.invoke('send-push', {
+      body: { athlete_id: a.id },
+    })
+    if (error) {
+      // Détail renvoyé par la fonction, s'il y en a un
+      const body = await error.context?.json?.().catch(() => null)
+      setNotifyMsg(`Erreur : ${body ? JSON.stringify(body) : error.message}`)
+      setNotifying(false)
+      return
+    }
+    if (data?.sent > 0) reached.push(a.name)
+    else missed.push(a.name)
+  }
+
+  setNotifyMsg(
+    (reached.length ? `Notifié : ${reached.join(', ')}. ` : '') +
+    (missed.length ? `Pas de notification possible pour : ${missed.join(', ')} (appareil non abonné).` : '')
+  )
+  setNotifying(false)
+}
+
   // Onglet « Athlètes » : c'est Athletes.jsx qui s'affiche. Ici on ne montre rien,
   // mais le composant reste monté, donc le formulaire en cours n'est pas perdu.
   if (tab === 'athletes') return null
@@ -232,6 +268,7 @@ export default function Sessions({ athletes, tab, go }) {
                   Avec blocs d'allure
                 </button>
               </div>
+              
             )}
             {isSimple ? (
               // Séance EF : une seule information, la durée
@@ -284,6 +321,14 @@ export default function Sessions({ athletes, tab, go }) {
           Tous
         </button>
       </div>
+      {/* ⬇️ ICI : colle le bouton Notifier et le message */}
+      <button type="button" className="ghost" onClick={notify}
+              disabled={notifying || athletes.length === 0}>
+        🔔 {notifying ? 'Envoi…' : current === 'all'
+              ? 'Notifier tous les athlètes'
+              : `Notifier ${athletes.find((a) => a.id === current)?.name ?? ''}`}
+      </button>
+      {notifyMsg && <p className="muted">{notifyMsg}</p>}
 
       {error && <p className="error">{error}</p>}
 

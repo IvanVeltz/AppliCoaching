@@ -141,3 +141,21 @@ create policy "coach lit les retours" on feedbacks
             where a.id = feedbacks.athlete_id and a.coach_id = auth.uid())
   );
 -- Ajouté le 30/12 : retours athlètes (déjà exécuté, ne pas relancer)
+
+-- Un abonnement = un appareil qui a accepté de recevoir des notifications
+create table push_subscriptions (
+  id         uuid primary key default gen_random_uuid(),
+  user_id    uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  endpoint   text not null unique,   -- adresse unique de l'appareil, fournie par le navigateur
+  p256dh     text not null,          -- clé de chiffrement de l'appareil
+  auth       text not null,          -- secret d'authentification de l'appareil
+  created_at timestamptz not null default now()
+);
+
+alter table push_subscriptions enable row level security;
+
+-- Chacun gère uniquement ses propres abonnements
+create policy "chacun gère ses abonnements" on push_subscriptions
+  for all
+  using (user_id = auth.uid())
+  with check (user_id = auth.uid());

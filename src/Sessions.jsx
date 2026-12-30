@@ -22,14 +22,19 @@ export default function Sessions({ athletes, tab, go }) {
   const [editingId, setEditingId] = useState(null)   // id de la séance en cours de modification, sinon null
   const formRef = useRef(null)                        // pour faire défiler la page jusqu'au formulaire
   const [notice, setNotice] = useState(null)   // message de confirmation après l'ajout d'une séance
+  const [feedbacks, setFeedbacks] = useState({})   // les retours des athlètes, rangés par id de séance
 
   // Le message disparaît quand on change d'onglet
   useEffect(() => { setNotice(null) }, [tab])
 
-  // Chargement des séances, une seule fois
+  // À chaque retour sur l'onglet Planning, on recharge séances et retours :
+  // un athlète a pu envoyer un retour entre-temps
   useEffect(() => {
-    loadSessions()
-  }, [])
+    if (tab === 'planning') {
+      loadSessions()
+      loadFeedbacks()
+    }
+  }, [tab])
 
   // Le formulaire pointe toujours sur un athlète existant (le premier au départ,
   // ou le premier de la liste si celui qui était choisi a été supprimé)
@@ -50,68 +55,77 @@ export default function Sessions({ athletes, tab, go }) {
     else setSessions(data)
   }
 
+  async function loadFeedbacks() {
+  const { data, error } = await supabase.from('feedbacks').select('*')
+  if (error) return setError(error.message)
+  // La liste devient un objet : { idSéance: retour }
+  setFeedbacks(Object.fromEntries(data.map((f) => [f.session_id, f])))
+}
+
   function update(field) {
     return (e) => setForm({ ...form, [field]: e.target.value })
   }
 
   // Formulaire vide, sur l'athlète donné
-function blankForm(athleteId) {
-  return { athlete_id: athleteId, date: today(), type: 'footing',
-           distance_km: '', title: '', details: '', blocks: [efBlock()] }
-}
-
-// Charge une séance existante dans le formulaire
-function startEdit(s) {
-  setEditingId(s.id)
-  setForm({
-    athlete_id: s.athlete_id,
-    date: s.date,
-    type: s.type,
-    distance_km: s.distance_km ?? '',
-    // Un titre automatique ("EF 45 min") est vidé, pour être recalculé si tu changes la durée
-    title: /^(EF|Sortie longue) [\d.]+ min$/.test(s.title) ? '' : s.title,
-    details: s.details ?? '',
-    blocks: s.blocks?.length ? s.blocks : startBlocks(s.type),
-  })
-  go('form')
-  window.scrollTo({ top: 0 })
-}
-
-// cancelEdit : on revient au planning
-function cancelEdit() {
-  setEditingId(null)
-  setForm(blankForm(form.athlete_id))
-  go('planning')
-}
-
-// Crée une séance, ou enregistre les modifications si on est en train d'en modifier une
-async function saveSession(e) {
-  e.preventDefault()
-  setError(null)
-  const row = {
-    ...form,
-    title: form.title.trim() || (isSimple ? `${autoName} ${minutes} min` : ''),
-    distance_km: hasWork ? calc.km : (form.distance_km === '' ? null : Number(form.distance_km)),
-    blocks: hasWork ? form.blocks : [],
+  function blankForm(athleteId) {
+    return {
+      athlete_id: athleteId, date: today(), type: 'footing',
+      distance_km: '', title: '', details: '', blocks: [efBlock()]
+    }
   }
-  if (editingId) {
-    // .select('id') permet de savoir si une ligne a vraiment été modifiée :
-    // la sécurité de la base refuse parfois sans renvoyer d'erreur
-    const { data, error } = await supabase
-      .from('sessions').update(row).eq('id', editingId).select('id')
-    if (error) return setError(error.message)
-    if (!data?.length) return setError('Modification refusée ou séance introuvable.')
+
+  // Charge une séance existante dans le formulaire
+  function startEdit(s) {
+    setEditingId(s.id)
+    setForm({
+      athlete_id: s.athlete_id,
+      date: s.date,
+      type: s.type,
+      distance_km: s.distance_km ?? '',
+      // Un titre automatique ("EF 45 min") est vidé, pour être recalculé si tu changes la durée
+      title: /^(EF|Sortie longue) [\d.]+ min$/.test(s.title) ? '' : s.title,
+      details: s.details ?? '',
+      blocks: s.blocks?.length ? s.blocks : startBlocks(s.type),
+    })
+    go('form')
+    window.scrollTo({ top: 0 })
+  }
+
+  // cancelEdit : on revient au planning
+  function cancelEdit() {
     setEditingId(null)
     setForm(blankForm(form.athlete_id))
     go('planning')
-  } else {
-    const { error } = await supabase.from('sessions').insert(row)
-    if (error) return setError(error.message)
-    setForm({ ...form, title: '', details: '', distance_km: '', blocks: startBlocks(form.type) })
-  setNotice('Séance ajoutée ✓')     // ← création réussie : on reste sur le formulaire
   }
-  loadSessions()
-}
+
+  // Crée une séance, ou enregistre les modifications si on est en train d'en modifier une
+  async function saveSession(e) {
+    e.preventDefault()
+    setError(null)
+    const row = {
+      ...form,
+      title: form.title.trim() || (isSimple ? `${autoName} ${minutes} min` : ''),
+      distance_km: hasWork ? calc.km : (form.distance_km === '' ? null : Number(form.distance_km)),
+      blocks: hasWork ? form.blocks : [],
+    }
+    if (editingId) {
+      // .select('id') permet de savoir si une ligne a vraiment été modifiée :
+      // la sécurité de la base refuse parfois sans renvoyer d'erreur
+      const { data, error } = await supabase
+        .from('sessions').update(row).eq('id', editingId).select('id')
+      if (error) return setError(error.message)
+      if (!data?.length) return setError('Modification refusée ou séance introuvable.')
+      setEditingId(null)
+      setForm(blankForm(form.athlete_id))
+      go('planning')
+    } else {
+      const { error } = await supabase.from('sessions').insert(row)
+      if (error) return setError(error.message)
+      setForm({ ...form, title: '', details: '', distance_km: '', blocks: startBlocks(form.type) })
+      setNotice('Séance ajoutée ✓')     // ← création réussie : on reste sur le formulaire
+    }
+    loadSessions()
+  }
 
   async function removeSession(id) {
     if (id === editingId) cancelEdit()
@@ -169,7 +183,7 @@ async function saveSession(e) {
     if (id !== 'all' && !editingId) setForm((f) => ({ ...f, athlete_id: id }))
   }
 
-    // Onglet « Athlètes » : c'est Athletes.jsx qui s'affiche. Ici on ne montre rien,
+  // Onglet « Athlètes » : c'est Athletes.jsx qui s'affiche. Ici on ne montre rien,
   // mais le composant reste monté, donc le formulaire en cours n'est pas perdu.
   if (tab === 'athletes') return null
 
@@ -180,71 +194,71 @@ async function saveSession(e) {
         <h2>{editingId ? 'Modifier la séance' : 'Nouvelle séance'}</h2>
 
         <form ref={formRef} className="card form-grid" onSubmit={saveSession}>
-        {editingId && (
-          <p className="full">
-            <strong>Modification d'une séance</strong>{' '}
-            <span className="muted">— les km seront recalculés avec les allures actuelles.</span>
-          </p>
-        )}
-        <select value={form.athlete_id} onChange={update('athlete_id')} required disabled={!!editingId}>
-          <option value="">— athlète —</option>
-          {athletes.map((a) => (
-            <option key={a.id} value={a.id}>{a.name}</option>
-          ))}
-        </select>
-        <input type="date" value={form.date} onChange={update('date')} required />
-        <select value={form.type} onChange={changeType}>
-          {Object.entries(TYPES).map(([value, label]) => (
-            <option key={value} value={value}>{label}</option>
-          ))}
-        </select>
-        {!hasWork && (
-          <input type="number" step="0.1" min="0" placeholder="km"
-                 value={form.distance_km} onChange={update('distance_km')} />
-        )}
-        <input className="full"
-               placeholder={isSimple ? 'Titre (facultatif)' : 'Titre (ex : 8×400 m)'}
-               value={form.title} onChange={update('title')} required={!isSimple} />
-        <div className="full">
-          {mode === 'choice' && (
-            <div className="chips">
-              {/* Les gardes !isSimple / isSimple évitent de réinitialiser la saisie si on reclique sur le mode actif */}
-              <button type="button" className={`chip ${isSimple ? 'chip--on' : ''}`}
-                      onClick={() => !isSimple && setForm({ ...form, blocks: [efBlock(90)] })}>
-                100 % EF
-              </button>
-              <button type="button" className={`chip ${!isSimple ? 'chip--on' : ''}`}
-                      onClick={() => isSimple && setForm({ ...form, blocks: defaultBlocks() })}>
-                Avec blocs d'allure
-              </button>
-            </div>
-          )}
-          {isSimple ? (
-            // Séance EF : une seule information, la durée
-            <label>
-              <span className="muted">Durée (min)</span>
-              <input type="number" min="1" required
-                     value={minutes || ''}
-                     onChange={(e) => setForm({ ...form, blocks: [efBlock(Number(e.target.value) || 0)] })} />
-            </label>
-          ) : (
-            <BlockEditor blocks={form.blocks} onChange={(blocks) => setForm({ ...form, blocks })} />
-          )}
-          {hasWork && athlete && (
-            <p className="muted">
-              ≈ {calc.km} km · {formatDuration(calc.seconds)}
-              {calc.missing.length > 0 &&
-                ` — allure manquante : ${calc.missing.map((z) => ZONES[z]).join(', ')} (total partiel)`}
+          {editingId && (
+            <p className="full">
+              <strong>Modification d'une séance</strong>{' '}
+              <span className="muted">— les km seront recalculés avec les allures actuelles.</span>
             </p>
           )}
-        </div>
-        <textarea className="full" placeholder="Détails : échauffement, allure, récup…"
-                  value={form.details} onChange={update('details')} />
-        <button className="full">{editingId ? 'Enregistrer les modifications' : 'Envoyer la séance'}</button>
-        {editingId && (
-          <button type="button" className="ghost full" onClick={cancelEdit}>Annuler</button>
-        )}
-      </form>
+          <select value={form.athlete_id} onChange={update('athlete_id')} required disabled={!!editingId}>
+            <option value="">— athlète —</option>
+            {athletes.map((a) => (
+              <option key={a.id} value={a.id}>{a.name}</option>
+            ))}
+          </select>
+          <input type="date" value={form.date} onChange={update('date')} required />
+          <select value={form.type} onChange={changeType}>
+            {Object.entries(TYPES).map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </select>
+          {!hasWork && (
+            <input type="number" step="0.1" min="0" placeholder="km"
+              value={form.distance_km} onChange={update('distance_km')} />
+          )}
+          <input className="full"
+            placeholder={isSimple ? 'Titre (facultatif)' : 'Titre (ex : 8×400 m)'}
+            value={form.title} onChange={update('title')} required={!isSimple} />
+          <div className="full">
+            {mode === 'choice' && (
+              <div className="chips">
+                {/* Les gardes !isSimple / isSimple évitent de réinitialiser la saisie si on reclique sur le mode actif */}
+                <button type="button" className={`chip ${isSimple ? 'chip--on' : ''}`}
+                  onClick={() => !isSimple && setForm({ ...form, blocks: [efBlock(90)] })}>
+                  100 % EF
+                </button>
+                <button type="button" className={`chip ${!isSimple ? 'chip--on' : ''}`}
+                  onClick={() => isSimple && setForm({ ...form, blocks: defaultBlocks() })}>
+                  Avec blocs d'allure
+                </button>
+              </div>
+            )}
+            {isSimple ? (
+              // Séance EF : une seule information, la durée
+              <label>
+                <span className="muted">Durée (min)</span>
+                <input type="number" min="1" required
+                  value={minutes || ''}
+                  onChange={(e) => setForm({ ...form, blocks: [efBlock(Number(e.target.value) || 0)] })} />
+              </label>
+            ) : (
+              <BlockEditor blocks={form.blocks} onChange={(blocks) => setForm({ ...form, blocks })} />
+            )}
+            {hasWork && athlete && (
+              <p className="muted">
+                ≈ {calc.km} km · {formatDuration(calc.seconds)}
+                {calc.missing.length > 0 &&
+                  ` — allure manquante : ${calc.missing.map((z) => ZONES[z]).join(', ')} (total partiel)`}
+              </p>
+            )}
+          </div>
+          <textarea className="full" placeholder="Détails : échauffement, allure, récup…"
+            value={form.details} onChange={update('details')} />
+          <button className="full">{editingId ? 'Enregistrer les modifications' : 'Envoyer la séance'}</button>
+          {editingId && (
+            <button type="button" className="ghost full" onClick={cancelEdit}>Annuler</button>
+          )}
+        </form>
 
         {notice && <p className="muted">{notice}</p>}
         {error && <p className="error">{error}</p>}
@@ -259,21 +273,22 @@ async function saveSession(e) {
       <div className="chips">
         {athletes.map((a) => (
           <button type="button" key={a.id}
-                  className={`chip ${current === a.id ? 'chip--on' : ''}`}
-                  onClick={() => pick(a.id)}>
+            className={`chip ${current === a.id ? 'chip--on' : ''}`}
+            onClick={() => pick(a.id)}>
             {a.name}
           </button>
         ))}
         <button type="button"
-                className={`chip ${current === 'all' ? 'chip--on' : ''}`}
-                onClick={() => pick('all')}>
+          className={`chip ${current === 'all' ? 'chip--on' : ''}`}
+          onClick={() => pick('all')}>
           Tous
         </button>
       </div>
 
       {error && <p className="error">{error}</p>}
 
-      <WeekView sessions={visible} showAthlete={current === 'all'} onDelete={removeSession} onEdit={startEdit} />
+      <WeekView sessions={visible} showAthlete={current === 'all'} onDelete={removeSession}
+          onEdit={startEdit} feedbacks={feedbacks} />
     </section>
   )
 }

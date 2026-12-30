@@ -86,3 +86,58 @@ alter table athletes add column paces jsonb not null default '{}'::jsonb;
 
 -- Les blocs d'une séance (on s'en servira à l'étape suivante)
 alter table sessions add column blocks jsonb not null default '[]'::jsonb;
+
+-- Retour d'un athlète sur une séance : note d'effort sur 10 + commentaire
+create table feedbacks (
+  id          uuid primary key default gen_random_uuid(),
+  session_id  uuid not null unique references sessions(id) on delete cascade,  -- un seul retour par séance
+  athlete_id  uuid not null references athletes(id) on delete cascade,
+  rpe         smallint not null check (rpe between 1 and 10),                  -- effort ressenti
+  comment     text,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+alter table feedbacks enable row level security;
+
+-- L'athlète lit les retours de sa propre fiche
+create policy "athlète lit ses retours" on feedbacks
+  for select using (
+    exists (select 1 from athletes a
+            where a.id = feedbacks.athlete_id and a.user_id = auth.uid())
+  );
+
+-- L'athlète crée un retour uniquement sur SA séance, avec SA fiche
+create policy "athlète crée son retour" on feedbacks
+  for insert with check (
+    exists (select 1
+            from sessions s
+            join athletes a on a.id = s.athlete_id
+            where s.id = feedbacks.session_id
+              and a.id = feedbacks.athlete_id
+              and a.user_id = auth.uid())
+  );
+
+-- L'athlète modifie son retour (et ne peut pas le déplacer sur une autre séance)
+create policy "athlète modifie son retour" on feedbacks
+  for update
+  using (
+    exists (select 1 from athletes a
+            where a.id = feedbacks.athlete_id and a.user_id = auth.uid())
+  )
+  with check (
+    exists (select 1
+            from sessions s
+            join athletes a on a.id = s.athlete_id
+            where s.id = feedbacks.session_id
+              and a.id = feedbacks.athlete_id
+              and a.user_id = auth.uid())
+  );
+
+-- Le coach lit les retours de ses athlètes (lecture seule : il n'écrit pas à la place de l'athlète)
+create policy "coach lit les retours" on feedbacks
+  for select using (
+    exists (select 1 from athletes a
+            where a.id = feedbacks.athlete_id and a.coach_id = auth.uid())
+  );
+-- Ajouté le 30/12 : retours athlètes (déjà exécuté, ne pas relancer)

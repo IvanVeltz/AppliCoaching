@@ -229,3 +229,17 @@ button.ghost {
 /* On laisse la place du badge Netlify sous la barre d'onglets */
 .tabbar { bottom: 56px; }
 .container { padding-bottom: 150px; }
+
+/* Retour de l'athlète sous la séance */
+.feedback { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 8px; }
+.feedback input[type="range"] { width: 100%; }
+.feedback textarea { min-height: 70px; }
+
+/* Retour de l'athlète vu par le coach */
+.feedback--read {
+  padding: 8px 12px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border-radius: 6px;
+}
+.feedback--read p { margin: 0; }

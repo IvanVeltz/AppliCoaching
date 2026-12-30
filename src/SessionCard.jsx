@@ -1,6 +1,7 @@
 import { TYPES, today, dateParts } from './constants'
 import { describeBlocks } from './paces'
 import FeedbackForm from './FeedbackForm'
+import { TYPE_ICONS } from './constants'
 
 export default function SessionCard({ session: s, showAthlete, onDelete, onEdit, feedback, onFeedback }) {
   const { weekday, day, month } = dateParts(s.date)
@@ -20,7 +21,11 @@ export default function SessionCard({ session: s, showAthlete, onDelete, onEdit,
           {isToday && <span className="tag tag--accent">Aujourd'hui</span>}
           {showAthlete && <span className="muted">{s.athletes?.name}</span>}
         </div>
-        <div className="session__title">{s.title}</div>
+        {/* L'icône du type s'ajoute devant le titre, sauf si tu as déjà mis un emoji au début du titre */}
+        <div className="session__title">
+          {!/^\p{Extended_Pictographic}/u.test(s.title) && `${TYPE_ICONS[s.type]} `}
+          {s.title}
+        </div>
         {s.blocks?.length > 0 && (
           <ul className="session__blocks">
             {describeBlocks(s.blocks, s.athletes?.paces).map((line, i) => <li key={i}>{line}</li>)}

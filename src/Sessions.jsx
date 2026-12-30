@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { supabase } from './supabaseClient'
-import { TYPES, today, modeOf } from './constants'
+import { TYPES, TYPE_ICONS, today, modeOf } from './constants'
 import WeekView from './WeekView'
 import BlockEditor, { defaultBlocks, efBlock } from './BlockEditor'
 import { computeSession, formatDuration, ZONES } from './paces'
@@ -209,7 +209,7 @@ export default function Sessions({ athletes, tab, go }) {
           <input type="date" value={form.date} onChange={update('date')} required />
           <select value={form.type} onChange={changeType}>
             {Object.entries(TYPES).map(([value, label]) => (
-              <option key={value} value={value}>{label}</option>
+              <option key={value} value={value}>{TYPE_ICONS[value]} {label}</option>
             ))}
           </select>
           {!hasWork && (

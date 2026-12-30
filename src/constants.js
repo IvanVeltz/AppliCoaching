@@ -1,12 +1,24 @@
 // Types de séances, pour l'affichage dans la liste déroulante
+// Une icône par type de séance
+export const TYPE_ICONS = {
+  footing: '🏃',
+  fractionne: '🔥',
+  seuil: '⚡',
+  sortie_longue: '🏃🏃',
+  cotes: '⛰️',
+  recuperation: '🧘',
+  course: '🏁',
+}
+
+// Les noms, sans emoji
 export const TYPES = {
-  footing: '🏃Endurance Fondamentale',
-  fractionne: '🔥Fractionné',
-  seuil: '⚡Seuil',
-  sortie_longue: '🏃🏃Sortie longue',
-  cotes: '⛰️Côtes',
-  recuperation: '🧘Récupération',
-  course: '🏁Course',
+  footing: 'Endurance Fondamentale',
+  fractionne: 'Fractionné',
+  seuil: 'Seuil',
+  sortie_longue: 'Sortie longue',
+  cotes: 'Côtes',
+  recuperation: 'Récupération',
+  course: 'Course',
 }
 
 // Mode de saisie selon le type de séance :

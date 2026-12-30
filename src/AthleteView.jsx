@@ -45,9 +45,6 @@ export default function AthleteView() {
       {error && <p className="error">{error}</p>}
       <NotificationButton />
       <WeekView sessions={sessions} feedbacks={feedbacks} onFeedback={saveFeedback} />
-
-      {error && <p className="error">{error}</p>}
-      <WeekView sessions={sessions} feedbacks={feedbacks} onFeedback={saveFeedback} />
     </>
   )
 }

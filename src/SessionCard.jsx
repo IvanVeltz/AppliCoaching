@@ -1,6 +1,6 @@
 import { TYPES, today, dateParts } from './constants'
 import { describeBlocks } from './paces'
-import FeedbackForm from './FeedBackForm'
+import FeedbackForm from './FeedbackForm'
 
 export default function SessionCard({ session: s, showAthlete, onDelete, onEdit, feedback, onFeedback }) {
   const { weekday, day, month } = dateParts(s.date)

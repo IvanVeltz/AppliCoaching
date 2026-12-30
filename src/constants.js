@@ -1,12 +1,12 @@
 // Types de séances, pour l'affichage dans la liste déroulante
 export const TYPES = {
-  footing: 'Endurance Fondamentale',
-  fractionne: 'Fractionné',
-  seuil: 'Seuil',
-  sortie_longue: 'Sortie longue',
-  cotes: 'Côtes',
-  recuperation: 'Récupération',
-  course: 'Course',
+  footing: '🏃Endurance Fondamentale',
+  fractionne: '🔥Fractionné',
+  seuil: '⚡Seuil',
+  sortie_longue: '🏃🏃Sortie longue',
+  cotes: '⛰️Côtes',
+  recuperation: '🧘Récupération',
+  course: '🏁Course',
 }
 
 // Mode de saisie selon le type de séance :
